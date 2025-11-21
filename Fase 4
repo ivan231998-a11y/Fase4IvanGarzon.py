@@ -1,0 +1,380 @@
+"""
+Fase4IvanGarzon.py
+Application: Fase4IvanGarzon
+Author: Ivan Garzon 
+Course: Estructura de Datos - Fase 4
+
+
+"""
+
+import tkinter as tk
+from tkinter import ttk, messagebox
+from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+import matplotlib.pyplot as plt
+
+# -----------------------
+# Binary Search Tree code
+# -----------------------
+MAX_LEVELS = 4  # maximum allowed levels
+
+class Node:
+    def __init__(self, key, level=1):
+        self.key = key
+        self.left = None
+        self.right = None
+        self.level = level
+
+class BinarySearchTree:
+    def __init__(self):
+        self.root = None
+
+    def insert(self, key):
+        """
+        Insert key into BST.
+        Returns (True, None) if inserted successfully.
+        Returns (False, "reason") if insertion fails (duplicate or exceeds max levels).
+        """
+        if self.root is None:
+            if 1 > MAX_LEVELS:
+                return (False, "Max levels exceeded")
+            self.root = Node(key, level=1)
+            return (True, None)
+        else:
+            return self._insert_recursive(self.root, key, current_level=1)
+
+    def _insert_recursive(self, current_node, key, current_level):
+        if key == current_node.key:
+            return (False, "Duplicate")
+        if key < current_node.key:
+            if current_node.left is None:
+                next_level = current_level + 1
+                if next_level > MAX_LEVELS:
+                    return (False, "MaxLevels")
+                current_node.left = Node(key, level=next_level)
+                return (True, None)
+            else:
+                return self._insert_recursive(current_node.left, key, current_level + 1)
+        else:  # key > current_node.key
+            if current_node.right is None:
+                next_level = current_level + 1
+                if next_level > MAX_LEVELS:
+                    return (False, "MaxLevels")
+                current_node.right = Node(key, level=next_level)
+                return (True, None)
+            else:
+                return self._insert_recursive(current_node.right, key, current_level + 1)
+
+    def search(self, key):
+        return self._search_recursive(self.root, key)
+
+    def _search_recursive(self, node, key):
+        if node is None:
+            return False
+        if key == node.key:
+            return True
+        elif key < node.key:
+            return self._search_recursive(node.left, key)
+        else:
+            return self._search_recursive(node.right, key)
+
+    def clear(self):
+        self.root = None
+
+    # Traversals return lists
+    def inorder(self):
+        res = []
+        self._inorder(self.root, res)
+        return res
+
+    def _inorder(self, node, res):
+        if node:
+            self._inorder(node.left, res)
+            res.append(node.key)
+            self._inorder(node.right, res)
+
+    def preorder(self):
+        res = []
+        self._preorder(self.root, res)
+        return res
+
+    def _preorder(self, node, res):
+        if node:
+            res.append(node.key)
+            self._preorder(node.left, res)
+            self._preorder(node.right, res)
+
+    def postorder(self):
+        res = []
+        self._postorder(self.root, res)
+        return res
+
+    def _postorder(self, node, res):
+        if node:
+            self._postorder(node.left, res)
+            self._postorder(node.right, res)
+            res.append(node.key)
+
+    # Helpers for visualization: build positions using inorder for x coords
+    def compute_positions(self):
+        """
+        Returns dict: key -> (x, y, level)
+        x is inorder position, y is -level (so root on top)
+        """
+        positions = {}
+        x_counter = {'x': 0}
+        def assign(node, level):
+            if node is None:
+                return
+            assign(node.left, level + 1)
+            x_counter['x'] += 1
+            x = x_counter['x']
+            y = -level  # negative so top is root
+            positions[node.key] = (x, y, level)
+            assign(node.right, level + 1)
+        assign(self.root, 1)
+        return positions
+
+# -----------------------
+# GUI Application
+# -----------------------
+class BSTApp:
+    def __init__(self, master):
+        self.master = master
+        self.master.title("Fase4IvanGarzon - Login")
+        self.bst = BinarySearchTree()
+        self._build_login()
+
+    # Login window
+    def _build_login(self):
+        self.login_frame = ttk.Frame(self.master, padding=20)
+        self.login_frame.grid(row=0, column=0)
+
+        label_title = ttk.Label(self.login_frame, text="Fase4IvanGarzon", font=("TkDefaultFont", 16, "bold"))
+        label_title.grid(row=0, column=0, columnspan=2, pady=(0,10))
+
+        ttk.Label(self.login_frame, text="Student: Ivan Garzon").grid(row=1, column=0, columnspan=2, sticky="w", pady=(0,5))
+        ttk.Label(self.login_frame, text="Date:").grid(row=2, column=0, sticky="e")
+        from datetime import date
+        ttk.Label(self.login_frame, text=str(date.today())).grid(row=2, column=1, sticky="w")
+
+        ttk.Label(self.login_frame, text="Password:").grid(row=3, column=0, sticky="e", pady=(10,0))
+        self.password_var = tk.StringVar()
+        self.password_entry = ttk.Entry(self.login_frame, textvariable=self.password_var, show="*")
+        self.password_entry.grid(row=3, column=1, pady=(10,0))
+        self.password_entry.bind("<Return>", lambda e: self._check_password())
+
+        btn_login = ttk.Button(self.login_frame, text="Login", command=self._check_password)
+        btn_login.grid(row=4, column=0, columnspan=2, pady=(15,0))
+
+        ttk.Label(self.login_frame, text="(Use password: UNAD)").grid(row=5, column=0, columnspan=2, pady=(10,0))
+
+    def _check_password(self):
+        pwd = self.password_var.get().strip()
+        if pwd == "UNAD":
+            # destroy login and open main
+            self.login_frame.destroy()
+            self._build_main_window()
+        else:
+            messagebox.showerror("Access Denied", "Incorrect password. Please try again.")
+
+    # Main window
+    def _build_main_window(self):
+        self.master.title("Fase4IvanGarzon - Binary Search Tree")
+        self.main_frame = ttk.Frame(self.master, padding=8)
+        self.main_frame.grid(row=0, column=0, sticky="nsew")
+        self.master.rowconfigure(0, weight=1)
+        self.master.columnconfigure(0, weight=1)
+
+        # Left: Controls and traversal panels
+        left = ttk.Frame(self.main_frame)
+        left.grid(row=0, column=0, sticky="ns", padx=(0,8))
+
+        # Controls
+        control_frame = ttk.LabelFrame(left, text="Controls", padding=8)
+        control_frame.grid(row=0, column=0, sticky="ew")
+
+        ttk.Label(control_frame, text="Enter integer:").grid(row=0, column=0, sticky="w")
+        self.entry_var = tk.StringVar()
+        self.entry_widget = ttk.Entry(control_frame, textvariable=self.entry_var)
+        self.entry_widget.grid(row=0, column=1, padx=(6,0))
+        self.entry_widget.bind("<Return>", lambda e: self.add_node())
+
+        btn_add = ttk.Button(control_frame, text="Agregar Nodo", command=self.add_node)
+        btn_search = ttk.Button(control_frame, text="Buscar Nodo", command=self.search_node)
+        btn_clear = ttk.Button(control_frame, text="Limpiar", command=self.clear_tree)
+        btn_exit = ttk.Button(control_frame, text="Salir", command=self.master.quit)
+
+        btn_add.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(6,0))
+        btn_search.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(6,0))
+        btn_clear.grid(row=3, column=0, columnspan=2, sticky="ew", pady=(6,0))
+        btn_exit.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(6,0))
+
+        # Traversal frames
+        trav_frame = ttk.LabelFrame(left, text="Traversals", padding=6)
+        trav_frame.grid(row=1, column=0, sticky="nsew", pady=(8,0))
+        left.rowconfigure(1, weight=1)
+
+        # Preorder
+        ttk.Label(trav_frame, text="Preorden:").grid(row=0, column=0, sticky="w")
+        self.preorder_text = tk.Text(trav_frame, height=4, width=28)
+        self.preorder_text.grid(row=1, column=0, padx=(0,6), pady=(2,6))
+
+        # Inorder
+        ttk.Label(trav_frame, text="Inorden:").grid(row=2, column=0, sticky="w")
+        self.inorder_text = tk.Text(trav_frame, height=4, width=28)
+        self.inorder_text.grid(row=3, column=0, padx=(0,6), pady=(2,6))
+
+        # Postorder
+        ttk.Label(trav_frame, text="Posorden:").grid(row=4, column=0, sticky="w")
+        self.postorder_text = tk.Text(trav_frame, height=4, width=28)
+        self.postorder_text.grid(row=5, column=0, padx=(0,6), pady=(2,6))
+
+        # Right: Tree panel (matplotlib)
+        right = ttk.Frame(self.main_frame)
+        right.grid(row=0, column=1, sticky="nsew")
+        self.main_frame.columnconfigure(1, weight=1)
+        self.main_frame.rowconfigure(0, weight=1)
+
+        tree_frame = ttk.LabelFrame(right, text="Árbol (max 4 niveles)", padding=6)
+        tree_frame.grid(row=0, column=0, sticky="nsew")
+        right.rowconfigure(0, weight=1)
+        right.columnconfigure(0, weight=1)
+
+        # Matplotlib figure
+        self.fig, self.ax = plt.subplots(figsize=(6,5))
+        self.ax.axis('off')
+        self.canvas = FigureCanvasTkAgg(self.fig, master=tree_frame)
+        self.canvas.get_tk_widget().pack(fill="both", expand=True)
+
+        # initial draw
+        self._redraw()
+
+    # GUI actions
+    def add_node(self):
+        val = self.entry_var.get().strip()
+        if val == "":
+            messagebox.showwarning("Input required", "Please enter an integer value.")
+            return
+        try:
+            key = int(val)
+        except ValueError:
+            messagebox.showerror("Invalid input", "Only integer values are allowed.")
+            return
+        ok, reason = self.bst.insert(key)
+        if ok:
+            self.entry_var.set("")
+            self._update_traversals()
+            self._redraw()
+        else:
+            if reason == "Duplicate":
+                messagebox.showwarning("Duplicate", f"The node {key} already exists in the tree.")
+            elif reason == "MaxLevels":
+                messagebox.showerror("Level limit", f"Insertion would exceed maximum of {MAX_LEVELS} levels.")
+            else:
+                messagebox.showerror("Insert error", f"Insertion failed: {reason}")
+
+    def search_node(self):
+        val = self.entry_var.get().strip()
+        if val == "":
+            messagebox.showwarning("Input required", "Please enter an integer value to search.")
+            return
+        try:
+            key = int(val)
+        except ValueError:
+            messagebox.showerror("Invalid input", "Only integer values are allowed.")
+            return
+        found = self.bst.search(key)
+        if found:
+            messagebox.showinfo("Search result", f"Node {key} exists in the tree.")
+        else:
+            messagebox.showinfo("Search result", f"Node {key} does NOT exist in the tree.")
+
+    def clear_tree(self):
+        if messagebox.askyesno("Confirm", "Are you sure you want to clear the entire tree?"):
+            self.bst.clear()
+            self._update_traversals()
+            self._redraw()
+
+    def _update_traversals(self):
+        self.preorder_text.delete("1.0", tk.END)
+        self.inorder_text.delete("1.0", tk.END)
+        self.postorder_text.delete("1.0", tk.END)
+
+        pre = self.bst.preorder()
+        ino = self.bst.inorder()
+        post = self.bst.postorder()
+
+        self.preorder_text.insert(tk.END, " ".join(map(str, pre)))
+        self.inorder_text.insert(tk.END, " ".join(map(str, ino)))
+        self.postorder_text.insert(tk.END, " ".join(map(str, post)))
+
+    def _redraw(self):
+        self.ax.clear()
+        self.ax.axis('off')
+        positions = self.bst.compute_positions()
+        if not positions:
+            self.ax.text(0.5, 0.5, "Tree is empty", ha="center", va="center", fontsize=12)
+            self.canvas.draw()
+            return
+
+        # Build node to position map: we used inorder x counter starting at 1
+        # Normalize x to spacing and y by level
+        xs = [pos[0] for pos in positions.values()]
+        if len(xs) > 0:
+            minx, maxx = min(xs), max(xs)
+            span = max(1, maxx - minx)
+        else:
+            minx = 0; maxx = 1; span = 1
+
+        # scale positions
+        scaled = {}
+        for key, (x, y, level) in positions.items():
+            # map x from [minx..maxx] to [0..1]
+            if span == 0:
+                sx = 0.5
+            else:
+                sx = (x - minx) / span
+            # map y negative levels to [1 .. 0.05]
+            sy = 1.0 - (level - 1) * (0.18)  # simple vertical spacing
+            scaled[key] = (sx, sy, level)
+
+        # draw edges by traversing nodes
+        def draw_edges(node):
+            if node is None:
+                return
+            if node.left:
+                x1, y1, _ = scaled[node.key]
+                x2, y2, _ = scaled[node.left.key]
+                self.ax.plot([x1, x2], [y1, y2], linewidth=1)
+                draw_edges(node.left)
+            if node.right:
+                x1, y1, _ = scaled[node.key]
+                x2, y2, _ = scaled[node.right.key]
+                self.ax.plot([x1, x2], [y1, y2], linewidth=1)
+                draw_edges(node.right)
+
+        draw_edges(self.bst.root)
+
+        # draw nodes
+        for key, (sx, sy, level) in scaled.items():
+            self.ax.add_patch(plt.Circle((sx, sy), 0.03, fill=True, edgecolor="black", linewidth=1))
+            self.ax.text(sx, sy, str(key), ha="center", va="center", fontsize=9, color="white", weight="bold")
+
+        # set limits and remove axes
+        self.ax.set_xlim(-0.05, 1.05)
+        self.ax.set_ylim(0, 1.05)
+        self.ax.axis('off')
+        self.fig.tight_layout()
+        self.canvas.draw()
+
+# -----------------------
+# Run application
+# -----------------------
+def main():
+    root = tk.Tk()
+    app = BSTApp(root)
+    root.geometry("900x560")
+    root.mainloop()
+
+if __name__ == "__main__":
+    main()
